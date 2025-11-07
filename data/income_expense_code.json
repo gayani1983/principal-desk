@@ -1,0 +1,168 @@
+{
+    "plan_income_sources": [
+        {
+            "code": "S1",
+            "title_en": "Government Grants",
+            "status": "active",
+            "order_no": 1
+        },
+        {
+            "code": "S2",
+            "title_en": "Provincial / Zonal Allocations",
+            "status": "active",
+            "order_no": 2
+        },
+        {
+            "code": "S3",
+            "title_en": "School Development Society (SDS)",
+            "status": "active",
+            "order_no": 3
+        },
+        {
+            "code": "S4",
+            "title_en": "Donations / CSR",
+            "status": "active",
+            "order_no": 4
+        },
+        {
+            "code": "S5",
+            "title_en": "Alumni Association",
+            "status": "active",
+            "order_no": 5
+        },
+        {
+            "code": "S6",
+            "title_en": "Facility Rentals",
+            "status": "active",
+            "order_no": 6
+        },
+        {
+            "code": "S7",
+            "title_en": "School Fundraising Events",
+            "status": "active",
+            "order_no": 7
+        },
+        {
+            "code": "S8",
+            "title_en": "NGO / Partner Projects",
+            "status": "active",
+            "order_no": 8
+        },
+        {
+            "code": "S9",
+            "title_en": "Interest / Misc Income",
+            "status": "active",
+            "order_no": 9
+        },
+        {
+            "code": "S10",
+            "title_en": "Other Income",
+            "status": "active",
+            "order_no": 10
+        }
+    ],
+
+    "plan_expense_sources": [
+        /* ---------------- Recurrent (REX) ---------------- */
+        {
+            "code": "REX1",
+            "title_en": "Teaching & Learning Consumables",
+            "description_en": "Books, charts, lab consumables",
+            "status": "active",
+            "order_no": 101
+        },
+        {
+            "code": "REX2",
+            "title_en": "Examination & Assessment",
+            "description_en": "Exam papers, marking, records",
+            "status": "active",
+            "order_no": 102
+        },
+        {
+            "code": "REX3",
+            "title_en": "Student Welfare & Co-curricular",
+            "description_en": "Clubs, sports, counseling",
+            "status": "active",
+            "order_no": 103
+        },
+        {
+            "code": "REX4",
+            "title_en": "Utilities & Services",
+            "description_en": "Water, electricity, internet",
+            "status": "active",
+            "order_no": 104
+        },
+        {
+            "code": "REX5",
+            "title_en": "Maintenance (Minor/Recurring)",
+            "description_en": "Repairs, cleaning, gardens",
+            "status": "active",
+            "order_no": 105
+        },
+        {
+            "code": "REX6",
+            "title_en": "Training & Capacity Building",
+            "description_en": "Workshops, travel (local)",
+            "status": "active",
+            "order_no": 106
+        },
+        {
+            "code": "REX7",
+            "title_en": "Administrative & Stationery",
+            "description_en": "Office supplies, printing",
+            "status": "active",
+            "order_no": 107
+        },
+        {
+            "code": "REX8",
+            "title_en": "Misc. Recurrent",
+            "description_en": "Other recurrent expenses",
+            "status": "active",
+            "order_no": 108
+        },
+
+        /* ---------------- Capital (CEX) ------------------ */
+        {
+            "code": "CEX1",
+            "title_en": "Buildings & Civil Works",
+            "description_en": "New works, major repairs",
+            "status": "active",
+            "order_no": 201
+        },
+        {
+            "code": "CEX2",
+            "title_en": "Furniture & Fixtures",
+            "description_en": "Desks, chairs, cupboards",
+            "status": "active",
+            "order_no": 202
+        },
+        {
+            "code": "CEX3",
+            "title_en": "Laboratory & Technical Equipment",
+            "description_en": "Science, tech, vocational",
+            "status": "active",
+            "order_no": 203
+        },
+        {
+            "code": "CEX4",
+            "title_en": "ICT & Multimedia",
+            "description_en": "Computers, networks, AV",
+            "status": "active",
+            "order_no": 204
+        },
+        {
+            "code": "CEX5",
+            "title_en": "Library Assets",
+            "description_en": "Books, shelves, systems",
+            "status": "active",
+            "order_no": 205
+        },
+        {
+            "code": "CEX6",
+            "title_en": "Playground & Sports Facilities",
+            "description_en": "Turf, nets, equipment",
+            "status": "active",
+            "order_no": 206
+        }
+    ]
+}

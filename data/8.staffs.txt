@@ -1,0 +1,123 @@
+== 2. STAFF CLUSTER
+================================================================================
+
+This cluster extends the master `staff` table to create a complete 360-degree profile, tracking qualifications, service history, performance, and professional growth.
+
+--- 2.1. StaffEducationalQualifications ---
+(Stores the academic history of a staff member)
+
+* id (Primary Key)
+* staff_id (Foreign Key to master.staff.id)
+* qualification_name (string, e.g., "B.Sc. in Physics")
+* institution (string, e.g., "University of Colombo")
+* effective_date (date)
+* subjects (text, JSON array, e.g., ["Physics", "Combined Maths"])
+
+--- 2.2. StaffProfessionalQualifications ---
+(Stores the professional (non-academic) qualifications)
+
+* id (Primary Key)
+* staff_id (Foreign Key to master.staff.id)
+* qualification_name (string, e.g., "National Diploma in Teaching")
+* institution (string)
+* effective_date (date)
+* subjects (text, JSON array, nullable)
+
+--- 2.3. StaffServiceHistory ---
+(Logs the employment history of a staff member)
+
+* id (Primary Key)
+* staff_id (Foreign Key to master.staff.id)
+* school_name (string)
+* from_date (date)
+* to_date (date, nullable. NULL indicates current posting)
+* zone (string)
+* province (string)
+* scope (enum: `national`, `provincial`)
+
+--- 2.4. StaffTeachingAssignments ---
+(Logs the specific, official subjects a teacher is appointed to teach)
+
+* id (Primary Key)
+* staff_id (Foreign Key to master.staff.id)
+* school_year (string, e.g., "2025")
+* grade (string, e.g., "Grade 11")
+* subject (string, e.g., "Science")
+* is_document_attached (boolean)
+* evidence_url (string, nullable. Link to the appointment document)
+
+--- 2.5. StaffPromotionHistory ---
+(Logs every formal promotion and grade change)
+
+* id (Primary Key)
+* staff_id (Foreign Key to master.staff.id)
+* promoted_grade (string, e.g., "Grade 2-I", "Senior Teacher")
+* promotion_date (date)
+* effective_date (date)
+* evidence_url (string, nullable. Link to the promotion letter)
+
+--- 2.6. StaffProjects ---
+(Logs significant projects completed during their service)
+
+* id (Primary Key)
+* staff_id (Foreign Key to master.staff.id)
+* service_history_id (Foreign Key to StaffServiceHistory.id. Links project to a specific school/posting)
+* project_title (string, e.g., "School LAN Implementation")
+* type (string, e.g., "Technology", "Infrastructure")
+* description (text)
+* document_url (string, nullable)
+
+--- 2.7. StaffAchievements ---
+(Logs other notable achievements by the staff member)
+
+* id (Primary Key)
+* staff_id (Foreign Key to master.staff.id)
+* service_history_id (Foreign Key to StaffServiceHistory.id)
+* achievement_type (string, e.g., "Award", "Publication")
+* description (text, e.g., "Zonal Best Teacher Award 2024")
+* evidence_urls (text, JSON array, nullable)
+
+--- 2.8. StaffProfessionalDevelopment ---
+(Tracks participation in workshops, seminars, and training)
+
+* id (Primary Key)
+* staff_id (Foreign Key to master.staff.id)
+* course_name (string, e.g., "AI in the Classroom Workshop")
+* provider (string, e.g., "Ministry of Education", "Coursera")
+* completion_date (date)
+* duration_hours (integer, nullable)
+* certificate_url (string, nullable)
+
+--- 2.9. StaffPerformanceAppraisal ---
+(Stores the results of a staff member's formal annual review, as per government agreement)
+
+* id (Primary Key)
+* staff_id (Foreign Key to master.staff.id)
+* review_year (string, e.g., "2025")
+* reviewer_staff_id (Foreign Key to master.staff.id, e.g., Principal's ID)
+* overall_rating (enum: `outstanding`, `exceeds_expectations`, `meets_expectations`, `needs_improvement`)
+* strengths_summary (text)
+* areas_for_growth (text)
+* review_date (date)
+
+--- 2.10. StaffGrowthGoals ---
+(Tracks future goals set by or for a teacher)
+
+* id (Primary Key)
+* staff_id (Foreign Key to master.staff.id)
+* appraisal_id (Foreign Key to StaffPerformanceAppraisal.id, nullable)
+* goal_description (text)
+* target_completion_date (date)
+* status (enum: `not_started`, `in_progress`, `completed`, `deferred`)
+
+--- 2.11. StaffRecognitions ---
+(Logs informal and formal "kudos" or recognitions for motivation)
+
+* id (Primary Key)
+* staff_id (Foreign Key to master.staff.id)
+* recognition_date (date)
+* awarded_by_staff_id (Foreign Key to master.staff.id. The person *giving* the recognition)
+* recognition_type (string, e.g., "Public Commendation", "Innovation Award")
+* description (text)
+
+

@@ -1,0 +1,99 @@
+To: Database Designer
+From: System Architect
+Date: 05-11-2025
+Subject: System Architecture Specification: Attendance & Leave Management Module
+
+1. OVERVIEW & CORE LOGIC
+
+This document outlines the data architecture for a unified Attendance & Leave Management Module. The system must handle daily attendance tracking for two distinct groups: Students and Staff (both academic and non-academic).
+
+A core component of this module is an integrated Leave Management System for staff. All staff absences must be justified by and linked to a record in the leave system, which will manage the full application, approval, and entitlement workflow.
+
+2. MASTER DATA INTEGRATION
+
+The schema must establish foreign key relationships with the following master tables:
+- students (id, admission_no, name, ...)
+- staff (id, registration_no, name, staff_type, ...)
+
+3. CORE ENTITY SPECIFICATION
+
+3.1. Attendance Entities
+
+StudentAttendance
+- This table logs daily student attendance.
+- Application Logic: The system will operate on an "exception" basis. By default, all students are considered 'present'. This table should only store records for students marked as 'absent' on a given day to save database space.
+- Key Attributes:
+    - id (Primary Key)
+    - student_id (Foreign Key to students.id)
+    - date (date)
+    - status (enum: present, absent)
+    - Composite Unique Key: (student_id, date)
+
+StaffAttendance
+- This is the master log for all staff attendance.
+- Application Logic: Per the requirement, when a staff member is marked 'present', the default selection should be 'half_day'.
+- Key Attributes:
+    - id (Primary Key)
+    - staff_id (Foreign Key to staff.id)
+    - date (date)
+    - status (enum: full_day, half_day, absent)
+    - leave_application_id (Foreign Key to LeaveApplications.id, nullable. This is the critical link. If status is 'absent', this field MUST be populated.)
+    - Composite Unique Key: (staff_id, date)
+
+3.2. Leave Management Entities
+
+LeaveTypes (Lookup Table)
+- Defines the categories of leave and their annual entitlements.
+- Key Attributes:
+    - id (Primary Key)
+    - name (string, e.g., "Casual Leave", "Medical Leave")
+    - max_allowed_days (integer, e.g., 20, 21)
+
+LeaveReasons (Lookup Table)
+- A pre-defined list of common reasons for leave.
+- Key Attributes:
+    - id (Primary Key)
+    - reason_text (string, e.g., "Personal Sickness", "Family Emergency")
+
+LeaveApplications (The Core Leave Form)
+- This is the primary table where staff submit leave requests.
+- Key Attributes:
+    - id (Primary Key)
+    - staff_id (Foreign Key to staff.id)
+    - leave_type_id (Foreign Key to LeaveTypes.id)
+    - leave_reason_id (Foreign Key to LeaveReasons.id, nullable)
+    - reason_details (text, nullable)
+    - applied_date (date)
+    - from_date (date)
+    - to_date (date)
+    - is_form_submitted (boolean)
+    - payment_type (enum: with_pay, no_pay, half_pay, other)
+    - application_status (enum: pending, approved, not_approved)
+    - approved_by_staff_id (Foreign Key to staff.id, nullable)
+
+4. KEY PROCESS WALKTHROUGH
+
+Scenario A: Marking Daily Attendance (Students & Staff)
+
+1. Students: The system loads the list of all students. By default, all are 'present'. The teacher marks three students as 'absent'. The system creates only three new records in the StudentAttendance table for that day, all with the status of 'absent'.
+
+2. Staff: The admin opens the staff attendance. The default for all is 'absent'.
+    - Teacher A is present: Admin sets status to 'present'. The UI defaults the type to 'half_day'. The admin can change it to 'full_day'. A record is created in StaffAttendance (status = 'full_day').
+    - Teacher B is absent: The admin sets status to 'absent'. The system will prompt the admin to link this absence to an approved LeaveApplications record.
+
+Scenario B: Staff Leave Application Workflow
+
+1. Application: A teacher submits a request for 3 days of medical leave. A new record is created in LeaveApplications with application_status = 'pending'.
+
+2. Approval: The Principal reviews the request and approves it. The LeaveApplications record is updated:
+    - application_status is set to 'approved'.
+    - approved_by_staff_id is set to the Principal's ID.
+
+3. Automatic Attendance Logging (Critical Step): Upon approval, the system must automatically create the corresponding 'absent' records in the StaffAttendance table.
+    - The system loops from the from_date to the to_date (e.g., 3 days).
+    - For each of the 3 days, it creates one record in StaffAttendance:
+        - { staff_id: [Teacher's ID], date: [Day 1], status: 'absent', leave_application_id: [ID of the app] }
+        - { staff_id: [Teacher's ID], date: [Day 2], status: 'absent', leave_application_id: [ID of the app] }
+        - { staff_id: [Teacher's ID], date: [Day 3], status: 'absent', leave_application_id: [ID of the app] }
+
+4. Result: When the admin takes attendance on those 3 days, that teacher will already be marked as 'absent' and the system can show the reason by joining to the LeaveApplications table.

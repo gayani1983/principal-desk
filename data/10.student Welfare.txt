@@ -1,0 +1,148 @@
+TO: AI Agent
+
+SUBJECT: Refactor and Expand `Student_Welfare` Cluster
+
+### CONTEXT:
+
+We are expanding the `Student_Welfare` cluster to be a complete, holistic profile for each student. This involves adding four brand-new tables for health and transfer history, and refactoring the two existing tables (`student_achievements` and `student_projects`) to match our full multilingual and audit standards.
+
+### ARCHITECTURAL RULES:
+
+For all 6 tables listed below, you **MUST** ensure they include our standard fields:
+1.  **Trilingual Fields:** All user-facing text fields (like `name`, `notes`, `description`, `title`) MUST be created with our 5-column trilingual pattern (`_en`, `_ta_uni`, `_si_uni`, `_ta_ttf`, `_si_ttf`).
+2.  **Audit Fields:** All tables must include `timestamps()`, `softDeletes()`, and the `created_by`, `updated_by`, `deleted_by` foreign keys constrained to the `users` table.
+
+---
+
+### TASK 1: Generate Migrations for FOUR (4) NEW Tables
+
+Please generate four new migration files using `Schema::create()` for the following tables. Apply the Architectural Rules as you build them.
+
+**1. `student_medical_profiles` (One-to-One)**
+    * `student_id` (Primary Key, Foreign ID constrained to `master_students`, onDelete cascade)
+    * `blood_group` (Enum: 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')
+    * `notes` (as 5 trilingual `text` columns, all nullable)
+    * (Apply all standard Audit/Timestamp fields)
+
+**2. `student_vaccinations` (One-to-Many)**
+    * `id` (Primary Key)
+    * `student_id` (Foreign ID constrained to `master_students`, onDelete cascade, indexed)
+    * `name` (as 5 trilingual `string` columns, `_en` is required)
+    * `date_taken` (Date, required)
+    * `where_taken` (as 5 trilingual `string` columns, all nullable)
+    * `record_url` (String, nullable)
+    * (Apply all standard Audit/Timestamp fields)
+
+**3. `student_transfer_history` (One-to-Many)**
+    * `id` (Primary Key)
+    * `student_id` (Foreign ID constrained to `master_students`, onDelete cascade, indexed)
+    * `previous_school_name` (String, required. *This can be single-language or trilingual based on requirements. Let's make it trilingual.*)
+    * `date_left` (Date, nullable)
+    * `reason_for_leaving` (as 5 trilingual `text` columns, all nullable)
+    * `records_url` (String, nullable)
+    * (Apply all standard Audit/Timestamp fields)
+
+**4. `student_health_checks` (One-to-Many)**
+    * `id` (Primary Key)
+    * `student_id` (Foreign ID constrained to `master_students`, onDelete cascade, indexed)
+    * `check_date` (Date, required)
+    * `height_cm` (Decimal 5,2, nullable)
+    * `weight_kg` (Decimal 5,2, nullable)
+    * `notes` (as 5 trilingual `text` columns, all nullable)
+    * (Apply all standard Audit/Timestamp fields)
+
+---
+
+### TASK 2: Generate Refactoring Migrations for TWO (2) EXISTING Tables
+
+[cite_start]These tables (`student_achievements`, `student_projects`) **already exist** from our initial migration (`[cite: 242, 243]`). They are missing our trilingual standard. Generate new migration files using `Schema::table()` to add the new trilingual columns and remove the old single-language ones.
+
+**1. Refactor `student_achievements`**
+    * **File:** `..._refactor_student_achievements_for_trilingual.php`
+    * **Action:** Use `Schema::table('student_achievements', ...)`
+    * **ADD:** Add trilingual columns for `title` (`title_en`, `title_ta_uni`, etc.).
+    * **ADD:** Add trilingual columns for `description` (`description_en`, `description_ta_uni`, etc.).
+    * **(Data Migration):** After adding the new columns, copy data from the old `title` to `title_en` and `description` to `description_en`.
+    * **REMOVE:** Drop the old `title` (string) column.
+    * **REMOVE:** Drop the old `description` (text) column.
+    * *Note: `type` (enum) and `date_achieved` are fine as-is.*
+
+**2. Refactor `student_projects`**
+    * **File:** `..._refactor_student_projects_for_trilingual.php`
+    * **Action:** Use `Schema::table('student_projects', ...)`
+    * **ADD:** Add trilingual columns for `project_name`.
+    * **ADD:** Add trilingual columns for `description`.
+    * **(Data Migration):** Copy data from `project_name` to `project_name_en` and `description` to `description_en`.
+    * **REMOVE:** Drop the old `project_name` (string) column.
+    * **REMOVE:** Drop the old `description` (text) column.
+    * *Note: `status` (enum) and `date_completed` are fine as-is.*
+
+
+
+
+
+# 1. student_medical_profiles (One-to-One)
+# Stores static medical data for a student.
+# The student_id is the primary key.
+#-----------------------------------------------
+student_id:         foreignId (primary, constrained to 'students', onDelete: cascade)
+blood_group:        enum('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')
+notes:              text (nullable)
+
+
+# 2. student_vaccinations (One-to-Many)
+# Stores a list of vaccinations for each student.
+#-----------------------------------------------
+id:                 id (primary key)
+student_id:         foreignId (constrained to 'students', onDelete: cascade, index)
+name:               string (required)
+date_taken:         date (required)
+where_taken:        string (nullable)
+record_url:         string (nullable)
+
+
+# 3. student_transfer_history (One-to-Many)
+# Stores a list of a student's previous schools.
+#-----------------------------------------------
+id:                 id (primary key)
+student_id:         foreignId (constrained to 'students', onDelete: cascade, index)
+previous_school_name: string (required)
+date_left:          date (nullable)
+reason_for_leaving: text (nullable)
+records_url:        string (nullable)
+
+
+# 4. student_health_checks (One-to-Many)
+# Stores a log of a student's height/weight over time.
+#-----------------------------------------------
+id:                 id (primary key)
+student_id:         foreignId (constrained to 'students', onDelete: cascade, index)
+check_date:         date (required)
+height_cm:          decimal(5, 2) (nullable)
+weight_kg:          decimal(5, 2) (nullable)
+notes:              text (nullable)
+
+
+# 5. student_achievements (One-to-Many)
+# Stores a list of a student's non-academic achievements.
+#-----------------------------------------------
+id:                 id (primary key)
+student_id:         foreignId (constrained to 'students', onDelete: cascade, index)
+date_achieved:      date (required)
+type:               enum('Academic', 'Sports', 'Arts', 'Leadership', 'Community Service', 'Other') (required)
+title:              string (required)
+description:        text (nullable)
+certificate_url:    string (nullable)
+
+
+# 6. student_projects (One-to-Many)
+# Stores a list of special projects a student has worked on.
+#-----------------------------------------------
+id:                 id (primary key)
+student_id:         foreignId (constrained to 'students', onDelete: cascade, index)
+project_name:       string (required)
+date_completed:     date (nullable)
+status:             enum('In Progress', 'Completed', 'On Hold') (required, default: 'In Progress')
+description:        text (nullable)
+project_url:        string (nullable)
+team_members:       string (nullable)

@@ -1,0 +1,153 @@
+-- Refined Evaluation Schema
+-- Suggestions based on Laravel & modern database conventions.
+
+-- Conventions Applied:
+-- 1. Table Names: Plural, snake_case (e.g., evaluation_exams).
+-- 2. Primary Keys (PK): 'id' BIGINT UNSIGNED AUTO_INCREMENT.
+-- 3. Foreign Keys (FK): 'table_singular_id' convention (e.g., exam_type_id).
+-- 4. Timestamps: 'created_at', 'updated_at' for all tables.
+-- 5. Soft Deletes: 'deleted_at' for recoverable records.
+-- 6. Auditing: 'created_by', 'updated_by', 'deleted_by' foreign keys to a 'users' table.
+-- 7. Constraints & Indexes: Named constraints (fk_, uk_) and indexes (idx_) for maintainability.
+-- 8. Normalization: Separated exam types into their own table.
+
+-- Original: evaluation_exam_types (id,unit_exam,term1,term2,term3,term4,term5,Practice test, Uncategorized)
+-- Refined:
+CREATE TABLE evaluation_exam_types (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  code VARCHAR(50) NOT NULL,
+  name_en VARCHAR(191) NOT NULL,
+  name_ta VARCHAR(191) NULL,
+  name_si VARCHAR(191) NULL,
+  status ENUM('active', 'inactive') DEFAULT 'active',
+  created_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NULL,
+  deleted_at TIMESTAMP NULL,
+  created_by BIGINT UNSIGNED NULL,
+  updated_by BIGINT UNSIGNED NULL,
+  deleted_by BIGINT UNSIGNED NULL,
+  UNIQUE KEY uk_exam_type_code (code),
+  CONSTRAINT fk_eet_cby FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_eet_uby FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_eet_dby FOREIGN KEY (deleted_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- Original: exam_assign (id,academic_year,nameofexamm,exam_date,exam_type)
+-- Refined:
+CREATE TABLE evaluation_exams (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  academic_year_id BIGINT UNSIGNED NOT NULL,
+  exam_type_id BIGINT UNSIGNED NOT NULL,
+  name VARCHAR(191) NOT NULL,
+  exam_date DATE NOT NULL,
+  status ENUM('scheduled', 'ongoing', 'completed', 'cancelled') DEFAULT 'scheduled',
+  created_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NULL,
+  deleted_at TIMESTAMP NULL,
+  created_by BIGINT UNSIGNED NULL,
+  updated_by BIGINT UNSIGNED NULL,
+  deleted_by BIGINT UNSIGNED NULL,
+  UNIQUE KEY uk_year_type_name (academic_year_id, exam_type_id, name),
+  CONSTRAINT fk_ee_year FOREIGN KEY (academic_year_id) REFERENCES master_academic_years(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ee_type FOREIGN KEY (exam_type_id) REFERENCES evaluation_exam_types(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ee_cby FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_ee_uby FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_ee_dby FOREIGN KEY (deleted_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- Original: exam_class_subjects (examid,subject,class)
+-- Refined:
+CREATE TABLE evaluation_exam_schedules (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  exam_id BIGINT UNSIGNED NOT NULL,
+  class_allocation_id BIGINT UNSIGNED NOT NULL,
+  subject_id BIGINT UNSIGNED NOT NULL,
+  exam_date DATE NULL, -- Override parent exam date if needed
+  start_time TIME NULL,
+  end_time TIME NULL,
+  created_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NULL,
+  deleted_at TIMESTAMP NULL,
+  created_by BIGINT UNSIGNED NULL,
+  updated_by BIGINT UNSIGNED NULL,
+  deleted_by BIGINT UNSIGNED NULL,
+  UNIQUE KEY uk_exam_class_subject (exam_id, class_allocation_id, subject_id),
+  CONSTRAINT fk_ees_exam FOREIGN KEY (exam_id) REFERENCES evaluation_exams(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ees_class FOREIGN KEY (class_allocation_id) REFERENCES admin_class_allocations(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ees_subject FOREIGN KEY (subject_id) REFERENCES master_subjects(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ees_cby FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_ees_uby FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_ees_dby FOREIGN KEY (deleted_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- Original: marks (exam_class_subjectsid,studentAddNo,marks)
+-- Refined:
+CREATE TABLE evaluation_marks (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  exam_schedule_id BIGINT UNSIGNED NOT NULL,
+  student_id BIGINT UNSIGNED NOT NULL,
+  marks DECIMAL(5, 2) NOT NULL,
+  is_absent BOOLEAN DEFAULT FALSE,
+  remarks TEXT NULL,
+  created_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NULL,
+  deleted_at TIMESTAMP NULL,
+  created_by BIGINT UNSIGNED NULL,
+  updated_by BIGINT UNSIGNED NULL,
+  deleted_by BIGINT UNSIGNED NULL,
+  UNIQUE KEY uk_schedule_student (exam_schedule_id, student_id),
+  CONSTRAINT fk_em_schedule FOREIGN KEY (exam_schedule_id) REFERENCES evaluation_exam_schedules(id) ON DELETE CASCADE,
+  CONSTRAINT fk_em_student FOREIGN KEY (student_id) REFERENCES master_students(id) ON DELETE CASCADE,
+  CONSTRAINT fk_em_cby FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_em_uby FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_em_dby FOREIGN KEY (deleted_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- Original: sba_assign (id,academicyear,class,subject,sbaname<term1,.......>)
+-- Refined:
+CREATE TABLE evaluation_sba_assignments (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  academic_year_id BIGINT UNSIGNED NOT NULL,
+  class_allocation_id BIGINT UNSIGNED NOT NULL,
+  subject_id BIGINT UNSIGNED NOT NULL,
+  name VARCHAR(191) NOT NULL,
+  description TEXT NULL,
+  max_marks DECIMAL(5, 2) NOT NULL,
+  due_date DATE NULL,
+  created_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NULL,
+  deleted_at TIMESTAMP NULL,
+  created_by BIGINT UNSIGNED NULL,
+  updated_by BIGINT UNSIGNED NULL,
+  deleted_by BIGINT UNSIGNED NULL,
+  INDEX idx_year_class_subject (academic_year_id, class_allocation_id, subject_id),
+  CONSTRAINT fk_esa_year FOREIGN KEY (academic_year_id) REFERENCES master_academic_years(id) ON DELETE CASCADE,
+  CONSTRAINT fk_esa_class FOREIGN KEY (class_allocation_id) REFERENCES admin_class_allocations(id) ON DELETE CASCADE,
+  CONSTRAINT fk_esa_subject FOREIGN KEY (subject_id) REFERENCES master_subjects(id) ON DELETE CASCADE,
+  CONSTRAINT fk_esa_cby FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_esa_uby FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_esa_dby FOREIGN KEY (deleted_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- Original: sba_marks(studentaddno,sbaassign_id,marks)
+-- Refined:
+CREATE TABLE evaluation_sba_marks (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  sba_assignment_id BIGINT UNSIGNED NOT NULL,
+  student_id BIGINT UNSIGNED NOT NULL,
+  marks DECIMAL(5, 2) NOT NULL,
+  remarks TEXT NULL,
+  submission_date DATE NULL,
+  created_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NULL,
+  deleted_at TIMESTAMP NULL,
+  created_by BIGINT UNSIGNED NULL,
+  updated_by BIGINT UNSIGNED NULL,
+  deleted_by BIGINT UNSIGNED NULL,
+  UNIQUE KEY uk_assignment_student (sba_assignment_id, student_id),
+  CONSTRAINT fk_esm_assignment FOREIGN KEY (sba_assignment_id) REFERENCES evaluation_sba_assignments(id) ON DELETE CASCADE,
+  CONSTRAINT fk_esm_student FOREIGN KEY (student_id) REFERENCES master_students(id) ON DELETE CASCADE,
+  CONSTRAINT fk_esm_cby FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_esm_uby FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_esm_dby FOREIGN KEY (deleted_by) REFERENCES users(id) ON DELETE SET NULL
+);

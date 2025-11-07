@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Reporting Overview</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            margin: 2rem;
+            color: #222;
+        }
+        h1 {
+            color: #0f172a;
+        }
+        h2 {
+            color: #0ea5e9;
+            margin-top: 2rem;
+        }
+        .panel {
+            border-left: 4px solid #0ea5e9;
+            padding-left: 1rem;
+            margin-bottom: 2rem;
+        }
+        .key-points li {
+            margin-bottom: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <h1>Reporting Module Panel Guide</h1>
+    <p>This document explains the three resources available under the Reports cluster in the Filament admin panel and how they work together.</p>
+
+    <div class="panel" id="templates">
+        <h2>Templates</h2>
+        <p>Templates define the layout, page settings, and reusable sections that appear in generated reports.</p>
+        <ul class="key-points">
+            <li><strong>Metadata:</strong> Set page size (A4, Letter, etc.), orientation, margins, and optional custom dimensions.</li>
+            <li><strong>Multilingual Labels:</strong> Provide names in English, Tamil, Sinhala, and their TTF variants so reports display correctly in every language.</li>
+            <li><strong>View Path:</strong> Points to the Blade view responsible for rendering the main body of the document (for example <code>resources/views/reports/plan/summary.blade.php</code>).</li>
+            <li><strong>Reference Template:</strong> The seeded <code>PLAN_SUMMARY</code> template demonstrates a default layout you can clone.</li>
+            <li><strong>Sections Manager:</strong> Add headers, footers, watermarks, or custom HTML blocks that can be reused across definitions.</li>
+            <li><strong>Options JSON:</strong> Store renderer-specific configuration (for example DPI, footer spacing, or font overrides).</li>
+        </ul>
+    </div>
+
+    <div class="panel" id="definitions">
+        <h2>Definitions</h2>
+        <p>Definitions bind a template to a data source, select which fields are exposed, and specify filters/sort orders.</p>
+        <ul class="key-points">
+            <li><strong>Data Source Class:</strong> References a PHP class implementing the reporting data-source contract. It supplies rows for the report.</li>
+            <li><strong>Column Builder:</strong> Configure visible columns with multilingual labels, alignment, formatting (text, number, date, etc.), and width.</li>
+            <li><strong>Filter Designer:</strong> Define available filters (field key, operator, value JSON) so users can narrow the dataset.</li>
+            <li><strong>Sort Ordering:</strong> Choose default sort fields/directions to control how data appears in exported files.</li>
+            <li><strong>Render Engine & Filename:</strong> Decide whether the report uses Snappy or DOMPDF, customise defaults via <code>config/reporting.php</code>, and set filename patterns such as <code>report_{date}.pdf</code>.</li>
+            <li><strong>Reference Definition:</strong> The seeded <code>PLAN_SUMMARY_OUTCOMES</code> definition illustrates how the hierarchy data source is wired.</li>
+            <li><strong>Status & Defaults:</strong> Activate/deactivate definitions and pre-fill default parameter JSON for common filter combinations.</li>
+        </ul>
+    </div>
+
+    <div class="panel" id="design">
+        <h2>Design</h2>
+        <p>The Design workspace offers a WYSIWYG editor for drafting report layouts before wiring templates and data sources.</p>
+        <ul class="key-points">
+            <li><strong>Schema Explorer:</strong> Browse tables, columns, and foreign-key relationships; primary/foreign keys are highlighted for quick mapping.</li>
+            <li><strong>Drag &amp; Drop Blocks:</strong> Assemble text, table, and metric blocks. Table columns are reorderable and can include formatting hints, labels, and filter annotations.</li>
+            <li><strong>Bootstrap from Definitions:</strong> Import an existing report definition to jump-start the layout with its columns, filters, and template header.</li>
+            <li><strong>Import/Export:</strong> Copy or download the layout JSON to share with developers or sync between environments; import JSON to resume editing.</li>
+        </ul>
+    </div>
+
+    <div class="panel" id="jobs">
+        <h2>Jobs</h2>
+        <p>Jobs track every requested report export, showing progress, outcomes, and download links when available.</p>
+        <ul class="key-points">
+            <li><strong>Status Monitoring:</strong> See whether jobs are queued, processing, successful, failed, or canceled, along with attempt counts.</li>
+            <li><strong>Timing Metrics:</strong> Review queue, start, completion, and failure timestamps to understand performance.</li>
+            <li><strong>Request Context:</strong> Inspect the user who triggered the report and the parameter payload sent to the data source.</li>
+            <li><strong>Error Handling:</strong> Failed jobs capture the last error message so administrators can diagnose issues before retrying.</li>
+            <li><strong>Downloads:</strong> Renderers persist files to the configured storage disk (defaults to <code>reports/exports</code>); job detail views will surface download links as UI wiring progresses.</li>
+            <li><strong>Cleanup Controls:</strong> Use the <code>expires_at</code> field or custom automation to manage file retention policies.</li>
+        </ul>
+    </div>
+
+    <div class="panel" id="configuration">
+        <h2>Rendering &amp; Storage Configuration</h2>
+        <p>Runtime settings are centralised so environments can tweak rendering without code changes.</p>
+        <ul class="key-points">
+            <li><strong>Config File:</strong> Update <code>config/reporting.php</code> or corresponding environment variables to choose the storage disk/path and fine-tune renderer behaviour.</li>
+            <li><strong>Snappy Requirements:</strong> Set <code>WKHTMLTOPDF_BINARY</code> (or override <code>reporting.snappy.binary</code>) so the Snappy renderer can execute <code>wkhtmltopdf</code>, and adjust timeouts/DPI as needed.</li>
+            <li><strong>Dompdf Defaults:</strong> Dompdf runs without external binaries; control paper size, orientation, and fonts through the Dompdf configuration block or template-level options JSON.</li>
+            <li><strong>File Locations:</strong> Generated PDFs are written to the configured disk under <code>definition_code</code>-scoped folders, simplifying retention and download automation.</li>
+        </ul>
+    </div>
+</body>
+</html>

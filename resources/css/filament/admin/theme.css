@@ -1,0 +1,24 @@
+:root {
+    --filament-color-primary-50: 239 246 255;
+    --filament-color-primary-100: 219 234 254;
+    --filament-color-primary-200: 191 219 254;
+    --filament-color-primary-300: 147 197 253;
+    --filament-color-primary-400: 96 165 250;
+    --filament-color-primary-500: 59 130 246;
+    --filament-color-primary-600: 37 99 235;
+    --filament-color-primary-700: 29 78 216;
+    --filament-color-primary-800: 30 64 175;
+    --filament-color-primary-900: 30 58 138;
+    --filament-color-primary-950: 23 37 84;
+}
+
+.fi-topbar {
+    backdrop-filter: blur(10px);
+    background-color: rgba(255, 255, 255, 0.88);
+    border-bottom: 1px solid rgba(226, 232, 240, 0.6);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+}
+
+.fi-sidebar {
+    border-right: 1px solid #e2e8f0;
+}

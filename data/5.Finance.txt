@@ -1,0 +1,104 @@
+To: Database Designer
+From: System Architect
+Date: 05-11-2025
+Subject: System Architecture Specification: School Finance Management Module
+
+## 1. Overview & Core Logic
+
+This document outlines the data architecture for a unified **School Finance Management Module**. The system's primary function is to serve as the central ledger for all **daily financial transactions** (both income and expenses).
+
+The core logic must be built upon a pre-defined **Chart of Accounts** (the "plan cluster"). This "plan" defines all valid income codes (e.g., `s1`-`s10`) and expense codes (e.g., `rex1`-`rex8`, `cex1`-`cex6`). Every transaction must be mapped to one of these codes.
+
+The system will track multiple funds (e.g., `Petty Cash`, `SDC Fund`) and the method of each transaction (e.g., `Voucher`, `Cheque`).
+
+## 2. Master Data Integration
+
+The schema must establish foreign key relationships with the following master tables:
+
+* `staff (id, name, ...)` (To assign the "Treasurer" and other authorized personnel).
+* `BudgetPlan (id, account_code, planned_amount, ...)` (Assuming the "approved plan" with titles and codes exists as a separate module).
+
+## 3. Core Entity Specification
+
+#### 3.1. `FinanceAccounts` (The Chart of Accounts)
+
+This is the central lookup table derived from your "plan cluster." It defines every category of income and expense.
+
+* **Key Attributes:**
+    * `id` (Primary Key)
+    * `account_code` (string, unique, e.g., "S1", "REX1", "CEX1")
+    * `title` (string. The `expenses title` from the "approved plan," e.g., "Facilities Fees", "Utilities", "Petty Cash Stationery")
+    * `type` (enum: `income`, `expense`)
+    * `group` (string, nullable, e.g., "School Development Fund", "Capital Expenses", "Recurring Expenses")
+
+#### 3.2. `FundSources` (The "Cash Books")
+
+This represents the different "pools" of money the school holds.
+
+* **Key Attributes:**
+    * `id` (Primary Key)
+    * `name` (string, e.g., "Main SDC Account", "Petty Cash Fund", "Facilities Fees Fund")
+    * `current_balance` (decimal. This will be updated by every transaction).
+
+#### 3.3. `PaymentMethods` (Lookup Table)
+
+This defines the *method* of the transaction.
+
+* **Key Attributes:**
+    * `id` (Primary Key)
+    * `name` (string, e.g., "Voucher", "Cheque", "Bank Receipt", "SDC Slip")
+
+#### 3.4. `FinancialTransactions` (The Daily Transaction Log)
+
+This is the **primary data source**. Every time money moves, a record is created here.
+
+* **Key Attributes:**
+    * `id` (Primary Key)
+    * `transaction_date` (date/datetime)
+    * `finance_account_id` (Foreign Key to `FinanceAccounts.id`. This is the *purpose*).
+    * `fund_source_id` (Foreign Key to `FundSources.id`. This is the "cash book" that was affected).
+    * `type` (enum: `income`, `expense`. This *must* match the `type` in the linked `FinanceAccount`).
+    * `amount` (decimal. Always stored as a positive value).
+    * `description` (text, e.g., "Paid October electricity bill").
+    * `payment_method_id` (Foreign Key to `PaymentMethods.id`).
+    * `reference_number` (string, e.g., Voucher #, Cheque #, Receipt #).
+    * `staff_id` (Foreign Key to `staff.id`. The "Treasurer" or staff member who recorded this).
+
+#### 3.5. `FinanceStaff` (The Roles)
+
+Assigns staff from the master table to a finance role.
+
+* **Key Attributes:**
+    * `id` (Primary Key)
+    * `staff_id` (Foreign Key to `staff.id`)
+    * `role` (string, e.g., "Treasurer", "Accountant")
+
+## 4. Key Process Walkthroughs
+
+**Scenario A: Recording an Expense (e.g., Petty Cash)**
+1.  **Need:** The Treasurer needs to record a "Petty Cash" expense for "Stationery" (Code `CEX1`).
+2.  **Method:** A `Voucher` is used. The money comes from the `Petty Cash Fund`.
+3.  **Action:** A new record is created in `FinancialTransactions`:
+    * `transaction_date`: [Today's date]
+    * `finance_account_id`: [ID for "CEX1 - Stationery"]
+    * `fund_source_id`: [ID for "PetTY Cash Fund"]
+    * `type`: `expense`
+    * `amount`: 2500.00
+    * `payment_method_id`: [ID for "Voucher"]
+    * `reference_number`: "V-2025-101"
+    * `staff_id`: [Treasurer's `staff.id`]
+4.  **System Update:** The `FundSources.current_balance` for "Petty Cash Fund" is reduced by 2500.00.
+
+**Scenario B: Recording Income (e.g., SDC Slip)**
+1.  **Event:** A parent donates money to the "School Development Committee" (Income Code `S1`).
+2.  **Method:** An `SDC Slip` (receipt) is issued. The money goes into the `Main SDC Account`.
+3.  **Action:** A new record is created in `FinancialTransactions`:
+    * `transaction_date`: [Today's date]
+    * `finance_account_id`: [ID for "S1 - SDC Donations"]
+    * `fund_source_id`: [ID for "Main SDC Account"]
+    * `type`: `income`
+    * `amount`: 10000.00
+    * `payment_method_id`: [ID for "SDC Slip"]
+    * `reference_number`: "SDC-2025-045"
+    * `staff_id`: [Treasurer's `staff.id`]
+4.  **System Update:** The `FundSources.current_balance` for "Main SDC Account" is increased by 10000.00.

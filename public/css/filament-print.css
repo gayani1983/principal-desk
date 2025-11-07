@@ -1,0 +1,107 @@
+/* Printable / A4 friendly styles for Filament pages */
+
+@page {
+  size: A4;
+  margin: 18mm;
+}
+
+/* Base print rules */
+@media print {
+  /* Remove Filament UI chrome */
+  body, html {
+    background: #ffffff !important;
+    color: #000 !important;
+  }
+
+  /* hide sidebars, topbars, floating buttons, breadcrumbs, actions */
+  .filament-app-layout aside,
+  .filament-app-layout .fi-topbar,
+  .filament-app-layout .fi-navigation,
+  .filament-page .filament-page-actions,
+  .filament-page .filament-actions,
+  .filament-breadcrumbs,
+  .filament-global-search,
+  .filament-notifications,
+  .filament-footer,
+  .filament-sidebar,
+  .filament-floating-button {
+    display: none !important;
+  }
+
+  /* Make main content full width */
+  .filament-main, .filament-content {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    background: transparent !important;
+  }
+
+  /* Remove card styling for print */
+  .filament-page .filament-card,
+  .card {
+    box-shadow: none !important;
+    background: transparent !important;
+    border: none !important;
+  }
+
+  /* Clear field visuals: show labels and plain values */
+  .filament-forms-field-wrapper label {
+    color: #000 !important;
+    font-weight: 700;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  /* Convert inputs/textarea to plain text look */
+  input[type="text"], textarea, .filament-forms-input, .filament-forms-textarea__input {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    -webkit-appearance: none;
+    appearance: none;
+    color: #000 !important;
+    padding: 0;
+    margin: 0;
+  }
+
+  /* Form grid -> block for printing */
+  .filament-forms-grid {
+    display: block !important;
+  }
+  .filament-forms-grid > * {
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  /* Printable header (if present) */
+  .print-header {
+    display: block;
+    margin-bottom: 12mm;
+    border-bottom: 1px solid #333;
+    padding-bottom: 6mm;
+  }
+
+  /* Make sure text prints black */
+  body, p, label, span, td, th {
+    color: #000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Avoid splitting label and value */
+  .filament-forms-field-wrapper, .filament-forms-field-wrapper * {
+    page-break-inside: avoid;
+  }
+
+  /* Page breaks for custom sections */
+  .print-page-break {
+    page-break-after: always;
+  }
+}
+
+/* Screen-only improvements (optional) */
+@media screen {
+  .filament-forms-field-wrapper label {
+    font-weight: 600;
+  }
+}

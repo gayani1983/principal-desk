@@ -1,0 +1,194 @@
+-- --------------------------------------------------------
+--
+-- Cluster: Inventory
+--
+-- This schema normalizes your requested fields into a flexible
+-- master/transaction model.
+--
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `inventory_item_categories`
+-- (A master lookup table for grouping items, e.g., "Furniture", "Lab Equipment", "Stationery")
+--
+
+CREATE TABLE `inventory_item_categories` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `category_code` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `name_en` varchar(191) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `name_ta_uni` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `name_si_uni` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `name_ta_ttf` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `name_si_ttf` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `description_en` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `description_ta_uni` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `description_si_uni` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `description_ta_ttf` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `description_si_ttf` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `created_by` bigint UNSIGNED DEFAULT NULL,
+  `updated_by` bigint UNSIGNED DEFAULT NULL,
+  `deleted_by` bigint UNSIGNED DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_inventory_category_code` (`category_code`),
+  CONSTRAINT `fk_inventory_item_categories_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_inventory_item_categories_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_inventory_item_categories_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Master list of inventory item categories';
+
+-- --------------------------------------------------------
+--
+-- Table structure for table `inventory_item_masters`
+-- (This is the master definition for each inventory item)
+--
+
+CREATE TABLE `inventory_item_masters` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `inventory_item_category_id` bigint UNSIGNED DEFAULT NULL,
+  `item_code` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Your "itemcode" field. e.g., F-CHR-001',
+  `name_en` varchar(191) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Your "itemname" field',
+  `name_ta_uni` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `name_si_uni` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `name_ta_ttf` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `name_si_ttf` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `unit_of_measure` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'e.g., "pcs", "kg", "litres"',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `created_by` bigint UNSIGNED DEFAULT NULL,
+  `updated_by` bigint UNSIGNED DEFAULT NULL,
+  `deleted_by` bigint UNSIGNED DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_inventory_item_code` (`item_code`),
+  KEY `idx_inventory_item_category_id` (`inventory_item_category_id`),
+  CONSTRAINT `fk_inventory_item_masters_category_id` FOREIGN KEY (`inventory_item_category_id`) REFERENCES `inventory_item_categories` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_inventory_item_masters_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_inventory_item_masters_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_inventory_item_masters_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Master list of all unique inventory items';
+
+-- --------------------------------------------------------
+--
+-- Table structure for table `inventory_stock_levels`
+-- (This table holds the *current* stock balance for an item in a specific section)
+--
+
+CREATE TABLE `inventory_stock_levels` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `item_master_id` bigint UNSIGNED NOT NULL,
+  `section_id` bigint UNSIGNED NOT NULL COMMENT 'Your "section" field. Stock is tracked per section',
+  `current_quantity` decimal(10,2) NOT NULL DEFAULT '0.00' COMMENT 'The current in-stock balance',
+  `reorder_level` decimal(10,2) DEFAULT NULL COMMENT 'Optional: quantity to trigger a reorder warning',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_stock_item_section` (`item_master_id`, `section_id`) COMMENT 'An item can only have one stock level per section',
+  KEY `idx_stock_section_id` (`section_id`),
+  CONSTRAINT `fk_inventory_stock_levels_item_id` FOREIGN KEY (`item_master_id`) REFERENCES `inventory_item_masters` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_inventory_stock_levels_section_id` FOREIGN KEY (`section_id`) REFERENCES `master_sections` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Current stock balance of items per section';
+
+-- --------------------------------------------------------
+--
+-- Table structure for table `inventory_transactions`
+-- (Replaces your "inventory_book" and "discarded" tables. This is the main ledger.)
+--
+
+CREATE TABLE `inventory_transactions` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `item_master_id` bigint UNSIGNED NOT NULL,
+  `section_id` bigint UNSIGNED NOT NULL COMMENT 'The section receiving or issuing the item',
+  `transaction_date` date NOT NULL COMMENT 'Your "date" field',
+  `transaction_type` enum('received','issued','discarded','sold_by_survey','sent_for_repair','returned_from_repair','adjustment_surplus','adjustment_shortage') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `quantity` decimal(10,2) NOT NULL COMMENT 'Positive for "in" (received), Negative for "out" (issued, discarded)',
+  `voucher_no` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Your "vaucherno" field',
+  `ledger_book_no` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Your "bookno" field',
+  `ledger_page_no` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Your "pageno" field',
+  `from_whom_received` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `note_en` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `note_ta_uni` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `note_si_uni` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `note_ta_ttf` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `note_si_ttf` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `created_by` bigint UNSIGNED DEFAULT NULL,
+  `updated_by` bigint UNSIGNED DEFAULT NULL,
+  `deleted_by` bigint UNSIGNED DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_inventory_transactions_item_id` (`item_master_id`),
+  KEY `idx_inventory_transactions_section_id` (`section_id`),
+  KEY `idx_inventory_transactions_date` (`transaction_date`),
+  KEY `idx_inventory_transactions_voucher_no` (`voucher_no`),
+  CONSTRAINT `fk_inventory_transactions_item_id` FOREIGN KEY (`item_master_id`) REFERENCES `inventory_item_masters` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_inventory_transactions_section_id` FOREIGN KEY (`section_id`) REFERENCES `master_sections` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_inventory_transactions_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_inventory_transactions_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_inventory_transactions_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='The main stock ledger for all item movements (in/out)';
+
+-- --------------------------------------------------------
+--
+-- Table structure for table `inventory_board_of_surveys`
+-- (This is the "header" for a survey, e.g., "Annual Survey 2025 for Primary Section")
+--
+
+CREATE TABLE `inventory_board_of_surveys` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `academic_year_id` bigint UNSIGNED NOT NULL,
+  `section_id` bigint UNSIGNED NOT NULL COMMENT 'The section being surveyed',
+  `survey_date` date NOT NULL,
+  `status` enum('pending','in_progress','completed','approved') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `created_by` bigint UNSIGNED DEFAULT NULL,
+  `updated_by` bigint UNSIGNED DEFAULT NULL,
+  `deleted_by` bigint UNSIGNED DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_survey_year_section` (`academic_year_id`, `section_id`),
+  KEY `idx_survey_section_id` (`section_id`),
+  CONSTRAINT `fk_inventory_board_of_surveys_acad_year_id` FOREIGN KEY (`academic_year_id`) REFERENCES `master_academic_years` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_inventory_board_of_surveys_section_id` FOREIGN KEY (`section_id`) REFERENCES `master_sections` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_inventory_board_of_surveys_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_inventory_board_of_surveys_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_inventory_board_of_surveys_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Header table for an annual Board of Survey (stock-taking)';
+
+-- --------------------------------------------------------
+--
+-- Table structure for table `inventory_board_of_survey_details`
+-- (This replaces your "inventory_boardofsurveyapplication" table)
+--
+
+CREATE TABLE `inventory_board_of_survey_details` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `board_of_survey_id` bigint UNSIGNED NOT NULL COMMENT 'Links to the parent survey event',
+  `item_master_id` bigint UNSIGNED NOT NULL,
+  `balance_by_ledger` decimal(10,2) NOT NULL COMMENT 'Your "balancedbylegder" field',
+  `stock_in_hand` decimal(10,2) NOT NULL COMMENT 'Your "stockinhande" field (physical count)',
+  `surplus` decimal(10,2) NOT NULL DEFAULT '0.00' COMMENT 'Calculated: stock_in_hand - balance_by_ledger (if > 0)',
+  `shortage` decimal(10,2) NOT NULL DEFAULT '0.00' COMMENT 'Calculated: balance_by_ledger - stock_in_hand (if > 0)',
+  `note_en` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `note_ta_uni` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `note_si_uni` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `note_ta_ttf` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `note_si_ttf` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `created_by` bigint UNSIGNED DEFAULT NULL,
+  `updated_by` bigint UNSIGNED DEFAULT NULL,
+  `deleted_by` bigint UNSIGNED DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_survey_item` (`board_of_survey_id`, `item_master_id`),
+  KEY `idx_survey_details_item_id` (`item_master_id`),
+  CONSTRAINT `fk_inventory_survey_details_survey_id` FOREIGN KEY (`board_of_survey_id`) REFERENCES `inventory_board_of_surveys` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_inventory_survey_details_item_id` FOREIGN KEY (`item_master_id`) REFERENCES `inventory_item_masters` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_inventory_survey_details_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_inventory_survey_details_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_inventory_survey_details_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Stores the line-item details for a Board of Survey';

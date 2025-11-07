@@ -1,0 +1,120 @@
+To: Database Designer
+From: System Architect
+Date: 05-11-2025
+Subject: System Architecture Specification: Competition & Achievement Module
+
+1. OVERVIEW & CORE LOGIC
+
+This document outlines the system architecture and data model requirements for a new Competition & Achievement Module. The primary goal is to create a flexible, scalable structure to log, manage, and report on all student achievements from both internal (school-level) and external (zonal, national, etc.) competitions.
+
+The system must handle a high degree of variability, including:
+- Multi-level competition scopes (internal/external).
+- Diverse competition types (curriculum/co-curriculum).
+- Individual and group-based events.
+- Single and multi-teacher-in-charge, with role designation (e.g., "Leader").
+- Flexible evidence storage (photo arrays, certificate URLs).
+- Integration with master data (Staff, Students, Clubs).
+
+2. MASTER DATA INTEGRATION (Read-Only)
+
+The database schema must be designed to link to (but not duplicate) existing master data. You can assume the following tables are available for read-only foreign key relationships:
+- staff (id, name, ...)
+- students (id, name, admission_no, ...)
+- clubs (id, name, type, ...)
+
+3. CORE ENTITY SPECIFICATION
+
+3.1. Competitions (The Top-Level Container)
+This table defines the high-level competition itself (e.g., "Annual Inter-House Sports Meet 2025").
+
+- Key Attributes:
+    - id (Primary Key)
+    - name (string, e.g., "Provincial Athletics Championship 2025")
+    - competition_level (enum: school, divisional, zonal, provincial, national, other)
+    - competition_type (enum: curriculum, co-curriculum)
+    - category_id (Foreign Key to CompetitionCategories.id)
+    - year (integer)
+
+- Key Relationships:
+    - One Competition has many Events.
+    - One CompetitionCategory can be linked to many Competitions.
+
+3.2. CompetitionCategories (Lookup Table)
+This is a simple lookup table to categorize competitions.
+
+- Key Attributes:
+    - id (Primary Key)
+    - name (string, e.g., "Athletics", "Language Day", "Olympiad")
+
+3.3. Events (The Specific Activity)
+This table defines the specific event *within* a competition (e.g., "Under-19 Boys 100m Dash").
+
+- Key Attributes:
+    - id (Primary Key)
+    - competition_id (Foreign Key to Competitions.id)
+    - name (string, e.g., "Under-19 Boys 100m Dash")
+    - event_type (enum: individual, group)
+    - club_id (Foreign Key to Clubs.id, nullable)
+
+- Key Relationships:
+    - One Event belongs to one Competition.
+    - One Event will have many Participations.
+    - One Event will have a many-to-many relationship with Staff (via event_staff).
+
+3.4. Participations (The Result/Achievement)
+This is the core "achievement" record. It represents a single entry (either an individual or a group) in an event and stores their result.
+
+- Key Attributes:
+    - id (Primary Key)
+    - event_id (Foreign Key to Events.id)
+    - achievement_type_id (Foreign Key to AchievementTypes.id)
+    - group_name (string, nullable. Used only if Events.event_type is 'group').
+    - certificate_url (string, nullable)
+    - photo_urls (text, stores a JSON array of URLs, nullable)
+
+- Key Relationships:
+    - One Participation belongs to one Event.
+    - One Participation belongs to one AchievementType.
+    - One Participation will have a many-to-many relationship with Students (via participation_student).
+
+3.5. AchievementTypes (Lookup Table)
+This is a simple lookup table for results.
+
+- Key Attributes:
+    - id (Primary Key)
+    - name (string, e.g., "1st Place", "2nd Place", "Participation", "Merit Award")
+    - points (integer, nullable)
+
+3.6. participation_student (Pivot Table)
+This is the many-to-many link between Participations and Students. This design is essential to correctly model both individual and group events.
+
+- Key Attributes:
+    - id (Primary Key)
+    - participation_id (Foreign Key to Participations.id)
+    - student_id (Foreign Key to Students.id)
+
+3.7. event_staff (Pivot Table)
+This is the many-to-many link between Events and Staff, allowing for multiple teachers-in-charge and role designation.
+
+- Key Attributes:
+    - id (Primary Key)
+    - event_id (Foreign Key to Events.id)
+    - staff_id (Foreign Key to Staff.id)
+    - role (enum: leader, member)
+
+4. EXAMPLE SCENARIO WALKTHROUGH
+
+To ensure clarity, here is how the system would record a group achievement:
+
+1. Competition: "Zonal Cultural Day 2025" is created in Competitions.
+2. Event: "Senior Sinhala Drama" is created in Events, linked to the competition, and its event_type is set to 'group'.
+3. Staff: Two teachers are assigned via the event_staff table:
+    - { event_id: 12, staff_id: 101, role: 'leader' }
+    - { event_id: 12, staff_id: 102, role: 'member' }
+4. Achievement: The team wins 1st place. A *single* record is created in the Participations table:
+    - { id: 50, event_id: 12, achievement_type_id: 1, group_name: "Senior Drama Troupe" }
+5. Students: The 8 students in the troupe are linked to this *single* achievement record via the participation_student pivot table:
+    - { participation_id: 50, student_id: 2001 }
+    - { participation_id: 50, student_id: 2002 }
+    - { participation_id: 50, student_id: 2003 }
+    - ... (and so on for all 8 students)

@@ -1,0 +1,126 @@
+-- --------------------------------------------------------
+--
+-- Cluster: payroll
+--
+-- Table structure for table `payroll_component_types`
+-- (This is the flexible "lookup table" for all allowances and deductions)
+--
+
+CREATE TABLE `payroll_component_types` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `component_code` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'A unique code like BASIC, COLA, WNO, etc.',
+  `name_en` varchar(191) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'e.g., Basic Salary',
+  `name_ta_uni` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `name_si_uni` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `name_ta_ttf` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `name_si_ttf` varchar(191) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `type` enum('allowance','deduction') COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Specifies if this is an addition or subtraction',
+  `is_loan_type` tinyint(1) NOT NULL DEFAULT '0' COMMENT 'Set to 1 if this is a loan that should be tracked',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `created_by` bigint UNSIGNED DEFAULT NULL,
+  `updated_by` bigint UNSIGNED DEFAULT NULL,
+  `deleted_by` bigint UNSIGNED DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_component_code` (`component_code`),
+  KEY `idx_type` (`type`),
+  KEY `idx_is_loan_type` (`is_loan_type`),
+  CONSTRAINT `fk_payroll_component_types_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_payroll_component_types_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_payroll_component_types_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Master list of all payroll line items (allowances/deductions)';
+
+-- --------------------------------------------------------
+--
+-- Table structure for table `payroll_staff_loans`
+-- (Tracks details of active, long-term staff loans)
+--
+
+CREATE TABLE `payroll_staff_loans` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `staff_id` bigint UNSIGNED NOT NULL,
+  `payroll_component_type_id` bigint UNSIGNED NOT NULL COMMENT 'Links to a component type, e.g., Housing Loan',
+  `total_loan_amount` decimal(12,2) NOT NULL COMMENT 'The full principal amount of the loan',
+  `monthly_deduction_amount` decimal(10,2) NOT NULL COMMENT 'The fixed amount to be deducted each month',
+  `start_date` date NOT NULL COMMENT 'The date the loan deductions begin',
+  `end_date` date DEFAULT NULL COMMENT 'The expected end date',
+  `loan_account_number` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Reference or account number for the loan',
+  `status` enum('active','completed','on_hold') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'active',
+  `remarks_en` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `remarks_ta_uni` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `remarks_si_uni` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `remarks_ta_ttf` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `remarks_si_ttf` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `created_by` bigint UNSIGNED DEFAULT NULL,
+  `updated_by` bigint UNSIGNED DEFAULT NULL,
+  `deleted_by` bigint UNSIGNED DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_staff_id_status` (`staff_id`, `status`),
+  CONSTRAINT `fk_payroll_staff_loans_staff_id` FOREIGN KEY (`staff_id`) REFERENCES `master_staff` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_payroll_staff_loans_component_id` FOREIGN KEY (`payroll_component_type_id`) REFERENCES `payroll_component_types` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_payroll_staff_loans_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_payroll_staff_loans_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_payroll_staff_loans_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Tracks details of active, long-term staff loans';
+
+-- --------------------------------------------------------
+--
+-- Table structure for table `payroll_paysheets`
+-- (The main paysheet record for a staff member for a given month)
+--
+
+CREATE TABLE `payroll_paysheets` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `staff_id` bigint UNSIGNED NOT NULL COMMENT 'Links to the staff member',
+  `paysheetno` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'The paysheet number from the department',
+  `salary_year` smallint UNSIGNED NOT NULL COMMENT 'The year of the salary (e.g., 2025)',
+  `salary_month` tinyint UNSIGNED NOT NULL COMMENT 'The month of the salary (1-12)',
+  `gross_salary` decimal(12,2) NOT NULL DEFAULT '0.00' COMMENT 'Total of all allowances',
+  `total_deductions` decimal(12,2) NOT NULL DEFAULT '0.00' COMMENT 'Total of all deductions',
+  `net_salary` decimal(12,2) NOT NULL DEFAULT '0.00' COMMENT 'Gross Salary - Total Deductions',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `created_by` bigint UNSIGNED DEFAULT NULL,
+  `updated_by` bigint UNSIGNED DEFAULT NULL,
+  `deleted_by` bigint UNSIGNED DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_staff_year_month` (`staff_id`, `salary_year`, `salary_month`) COMMENT 'A staff member can only have one paysheet per month',
+  KEY `idx_paysheetno` (`paysheetno`),
+  KEY `idx_year_month` (`salary_year`, `salary_month`),
+  CONSTRAINT `fk_payroll_paysheets_staff_id` FOREIGN KEY (`staff_id`) REFERENCES `master_staff` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_payroll_paysheets_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_payroll_paysheets_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_payroll_paysheets_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='The main paysheet record for a staff member for a given month';
+
+-- --------------------------------------------------------
+--
+-- Table structure for table `payroll_paysheet_details`
+-- (Stores each line item (allowance/deduction) for a paysheet)
+--
+
+CREATE TABLE `payroll_paysheet_details` (
+  `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  `payroll_paysheet_id` bigint UNSIGNED NOT NULL COMMENT 'Links to the parent paysheet',
+  `payroll_component_type_id` bigint UNSIGNED NOT NULL COMMENT 'Links to the component type (e.g., Basic Salary)',
+  `amount` decimal(10,2) NOT NULL COMMENT 'The monetary value for this line item',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `created_by` bigint UNSIGNED DEFAULT NULL,
+  `updated_by` bigint UNSIGNED DEFAULT NULL,
+  `deleted_by` bigint UNSIGNED DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_paysheet_component` (`payroll_paysheet_id`, `payroll_component_type_id`) COMMENT 'A paysheet can only have one entry for each component type',
+  KEY `idx_component_type_id` (`payroll_component_type_id`),
+  CONSTRAINT `fk_payroll_details_paysheet_id` FOREIGN KEY (`payroll_paysheet_id`) REFERENCES `payroll_paysheets` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_payroll_details_component_id` FOREIGN KEY (`payroll_component_type_id`) REFERENCES `payroll_component_types` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_payroll_details_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_payroll_details_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_payroll_details_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Stores each line item (allowance/deduction) for a paysheet';

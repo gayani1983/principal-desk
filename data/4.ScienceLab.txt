@@ -1,0 +1,100 @@
+To: Database Designer
+From: System Architect
+Date: 05-11-2025
+Subject: System Architecture Specification: Science Lab Management Module
+
+## 1. Overview & Core Logic
+
+This document outlines the data architecture for a new **Science Lab Management Module**. The system's primary function is to provide a robust inventory and lifecycle management solution for all lab materials.
+
+The key challenge is to manage two distinct types of inventory:
+1.  **Consumables:** Perishable items like chemicals, which are tracked by quantity (e.g., ml, g) and have expiry dates.
+2.  **Non-Consumables/Equipment:** Reusable items like glassware and microscopes, which are tracked as individual units and have a maintenance lifecycle (e.g., `under_repair`, `damaged`).
+
+The system must track the full lifecycle of all items, from initial procurement (`add items`) to final disposition (`discarded`, `selling`).
+
+## 2. Master Data Integration
+
+The schema must establish foreign key relationships with the following master table:
+
+* `staff (id, name, ...)` (To assign the "Teacher-in-Charge")
+
+## 3. Core Entity Specification
+
+#### 3.1. Item Definition & Stock Entities
+
+* **`LabCategories` (Lookup Table)**
+    * **Key Attributes:** `id`, `name` (e.g., "Chemicals - Acid", "Glassware", "Equipment", "Safety Gear").
+
+* **`LabItemDefinition` (The Catalog Template)**
+    * This stores the abstract details of an item (e.g., "Hydrochloric Acid 1M" or "250ml Beaker").
+    * **Key Attributes:**
+        * `id` (Primary Key)
+        * `name` (string, e.g., "Hydrochloric Acid 1M")
+        * `category_id` (FK to `LabCategories.id`)
+        * `item_type` (enum: `consumable`, `equipment`)
+        * `measurement_unit` (string, e.s., "ml", "g", "pcs", "unit")
+        * `is_perishable` (boolean. *Crucial for chemicals*).
+        * `low_stock_threshold` (decimal. For re-order alerts).
+
+* **`LabStock` (The Physical Inventory)**
+    * This is the main table representing the actual items on the shelf.
+    * **Key Attributes:**
+        * `id` (Primary Key)
+        * `item_definition_id` (FK to `LabItemDefinition.id`)
+        * **For Equipment:**
+            * `serial_or_asset_tag` (string, unique, *nullable*. e.g., "MICRO-001").
+        * **For Consumables:**
+            * `current_quantity` (decimal, *nullable*. e.g., 500.00).
+        * **Common Fields:**
+            * `status` (enum: `available`, `in_use`, `under_repair`, `damaged`, `discarded`, `for_sale`)
+            * `location` (string, e.g., "Cabinet A-1")
+            * `purchase_date` (date)
+            * `expiry_date` (date, *nullable*. Used if `is_perishable` is true).
+
+#### 3.2. Lifecycle & Management Entities
+
+* **`StockTransaction` (The Audit Trail / Logbook)**
+    * A new record is created for *every single change* to the inventory.
+    * **Key Attributes:**
+        * `id` (Primary Key)
+        * `stock_id` (FK to `LabStock.id`)
+        * `staff_id` (FK to `staff.id`. The user who made the change).
+        * `transaction_type` (enum: `add_new_stock`, `consume_quantity`, `mark_damaged`, `mark_expired`, `dispose_item`, `send_for_repair`, `return_from_repair`, `mark_for_sale`, `item_sold`)
+        * `quantity_change` (decimal, e.g., `+1000` for new stock, `-50` for consumption).
+        * `notes` (text, e.g., "Used for Grade 11 practical", "Beaker cracked").
+        * `created_at` (datetime)
+
+* **`LabStaff` (The Roles)**
+    * Assigns staff from the master table to a lab-specific role.
+    * **Key Attributes:**
+        * `id` (Primary Key)
+        * `staff_id` (FK to `staff.id`)
+        * `role` (string, e.g., "Teacher-in-Charge", "Lab Technician")
+
+## 4. Key Process Walkthroughs
+
+**Scenario A: Adding a Perishable Chemical (Consumable)**
+1.  **Define Item:** The `LabItemDefinition` table has a record for "Sodium Hydroxide Pellets" (`item_type` = `consumable`, `is_perishable` = true, `measurement_unit` = 'g').
+2.  **Add Stock:** The Teacher-in-Charge receives a new 500g bottle. A new record is created in `LabStock`:
+    * `item_definition_id` = [ID for NaOH]
+    * `current_quantity` = 500.00
+    * `status` = `available`
+    * `expiry_date` = [2027-10-01]
+3.  **Log Transaction:** A new `StockTransaction` record is automatically created:
+    * `stock_id` = [The new `LabStock` ID]
+    * `transaction_type` = `add_new_stock`
+    * `quantity_change` = +500
+
+**Scenario B: A Microscope is Damaged and Sent for Repair (Equipment)**
+1.  **Find Item:** The `LabStock` table has a record for "Microscope-003" (`item_type` = `equipment`, `serial_or_asset_tag` = "MICRO-003", `status` = `available`).
+2.  **Mark Damaged:** A student reports it's broken. The Teacher-in-Charge updates the `LabStock.status` to `damaged`.
+3.  **Log Transaction (Damage):** A `StockTransaction` is logged:
+    * `stock_id` = [ID for "MICRO-003"]
+    * `transaction_type` = `mark_damaged`
+    * `notes` = "Eyepiece is cracked."
+4.  **Send for Repair:** The item is sent to a vendor. The status is updated in `LabStock` to `under_repair`.
+5.  **Log Transaction (Repair):** Another `StockTransaction` is logged:
+    * `stock_id` = [ID for "MICRO-003"]
+    * `transaction_type` = `send_for_repair`
+    * `notes` = "Sent to 'Colombo Optical' for repair."

@@ -1,0 +1,147 @@
+To: Database Designer
+From: System Architect
+Date: 05-11-2025
+Subject: System Architecture Specification: School Quality Assurance (SQA) Module
+
+1. OVERVIEW & CORE LOGIC
+
+This document details the data architecture for a new School Quality Assurance (SQA) Module, based on the Ministry of Education's "Process of Evaluation for Assuring the Quality in Education" manual.
+
+The system's core function is to digitize the internal and external evaluation process. The architecture will be built around the manual's defined "chain relationship" hierarchy: Field -> Standard -> Requirement -> Criterion -> Indicator.
+
+A key requirement is that all template entities must support multilingual text (English, Sinhala, Tamil). The database columns for Sinhala and Tamil must be set to a Unicode encoding (e.g., utf8mb4) to store these characters correctly.
+
+Furthermore, the system must allow evaluators to link a specific score for an indicator to *evidence* from other modules (e.g., linking a score to a record in the PlanModuleActivities table).
+
+All scores will be based on the manual's 6-point scale. The final output will be a calculated School Education Quality Index (SEQI).
+
+2. MASTER DATA INTEGRATION
+
+This module will link to the following existing master data:
+- Staff (id, name, ...)
+- PlanModuleActivities (id, name, ...)
+- All other modules (Competitions, LibraryLogs, etc.) will be considered "evidence sources."
+
+3. CORE ENTITY SPECIFICATION
+
+3.1. Template Entities (The "Framework")
+
+These tables define the "what" of the evaluation.
+
+EvaluationFields
+- Stores the 8 top-level fields.
+- Key Attributes:
+    - id (PK)
+    - field_number (int, e.g., 1, 2)
+    - name_en (string, e.g., "Student Achievement")
+    - name_si (string)
+    - name_ta (string)
+
+EvaluationStandards
+- Stores the 10 standards, linked to their parent field.
+- Key Attributes:
+    - id (PK)
+    - evaluation_field_id (FK to EvaluationFields.id)
+    - description_en (text, e.g., "Maintains a proper assessment...")
+    - description_si (text)
+    - description_ta (text)
+
+EvaluationRequirements
+- Stores the 30 requirements, linked to their parent standard.
+- Key Attributes:
+    - id (PK)
+    - evaluation_standard_id (FK to EvaluationStandards.id)
+    - description_en (text, e.g., "Ensures student achievement levels...")
+    - description_si (text)
+    - description_ta (text)
+
+EvaluationCriteria
+- Stores the 60 criteria, linked to their parent requirement.
+- Key Attributes:
+    - id (PK)
+    - evaluation_requirement_id (FK to EvaluationRequirements.id)
+    - criterion_code (string, e.g., "1.2")
+    - name_en (string, e.g., "Achievement in national examination results")
+    - name_si (string)
+    - name_ta (string)
+
+EvaluationIndicators
+- Stores the 210 scorable "indexes" or "micro-level activities."
+- Key Attributes:
+    - id (PK)
+    - evaluation_criterion_id (FK to EvaluationCriteria.id)
+    - indicator_code (string, e.g., "1.2.1.1")
+    - description_en (text, e.g., "Qualified for the Advanced Level...")
+    - description_si (text)
+    - description_ta (text)
+    - max_marks (int, default: 6)
+
+EvaluationQuestions
+- Stores the qualitative, non-scored discussion questions.
+- Key Attributes:
+    - id (PK)
+    - evaluation_field_id (FK to EvaluationFields.id)
+    - question_code (string, e.g., "4.1.1")
+    - question_en (text)
+    - question_si (text)
+    - question_ta (text)
+
+3.2. Transaction Entities (The "Evaluation Data")
+
+These tables store the *results* of an evaluation.
+
+SchoolEvaluations
+- The master record for a single evaluation cycle.
+- Key Attributes:
+    - id (PK)
+    - year (int)
+    - evaluation_type (enum: internal, external)
+    - status (enum: in_progress, completed, approved)
+    - final_seqi_score (decimal, nullable)
+
+EvaluationScores
+- The core data table, storing the score for a single indicator.
+- Key Attributes:
+    - id (PK)
+    - school_evaluation_id (FK to SchoolEvaluations.id)
+    - evaluation_indicator_id (FK to EvaluationIndicators.id)
+    - score (int, 1-6)
+    - evaluator_notes (text)
+
+EvaluationEvidenceLinks (Polymorphic Link)
+- Links a specific score to a record in *any other module*.
+- Key Attributes:
+    - id (PK)
+    - evaluation_score_id (FK to EvaluationScores.id)
+    - linkable_module (string, e.g., "PlanModuleActivity", "Competition")
+    - linkable_record_id (int, The ID of the record in the other table)
+
+EvaluationQualitativeFeedback
+- Stores the *answers* to the EvaluationQuestions.
+- Key Attributes:
+    - id (PK)
+    - school_evaluation_id (FK to SchoolEvaluations.id)
+    - evaluation_question_id (FK to EvaluationQuestions.id)
+    - areas_to_be_developed (text)
+    - future_actions (text)
+
+4. KEY PROCESS WALKTHROUGH
+
+Scenario A: Conducting an Evaluation
+1. Start: The Principal creates a new SchoolEvaluations record for 2026, type 'internal'.
+2. Assess: The evaluator assesses Field 3, Criterion 3.8, Indicator "3.8.1: Planning and implementation of projects...".
+3. Find Evidence: The evaluator identifies two relevant projects from the PlanModuleActivities table (e.g., ID 150 and 151).
+4. Score: The evaluator gives a score of '5' (Very Good).
+5. Log Score: A new record is created in EvaluationScores:
+    - { school_evaluation_id: [2026 ID], evaluation_indicator_id: [ID for "3.8.1"], score: 5, evaluator_notes: "Based on 'Reading Month' and 'Science Day' projects." }
+6. Log Evidence (The Link): Two records are created in EvaluationEvidenceLinks:
+    - { evaluation_score_id: [Score ID from step 5], linkable_module: 'PlanModuleActivity', linkable_record_id: 150 }
+    - { evaluation_score_id: [Score ID from step 5], linkable_module: 'PlanModuleActivity', linkable_record_id: 151 }
+7. Repeat: This is repeated for all applicable indicators.
+
+Scenario B: Calculating the Final Report (SEQI)
+1. Complete: The Principal marks the SchoolEvaluations record as 'completed'.
+2. Calculate: A system process calculates the total percentage for each of the 8 Fields (Total Marks Obtained / Max Possible Marks).
+3. Average: It then takes the average of these 8 percentages.
+    - Example: (61 + 58 + 74 + 77 + 67 + 63 + 40 + 62) / 8 = 63%
+4. Save: The final score (63.0) is saved to the SchoolEvaluations.final_seqi_score field.

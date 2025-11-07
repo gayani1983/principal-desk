@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Filament\Admin\Clusters\Evaluation\Resources;
+
+use App\Filament\Admin\Clusters\Evaluation\Evaluation;
+use App\Filament\Admin\Clusters\Evaluation\Resources\EvaluationSbaMarkResource\Pages;
+use App\Models\Evaluation\EvaluationSbaMark;
+use Filament\Actions;
+use Filament\Forms;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+
+class EvaluationSbaMarkResource extends Resource
+{
+    protected static ?string $model = EvaluationSbaMark::class;
+
+    protected static ?string $cluster = Evaluation::class;
+
+    protected static ?string $navigationLabel = 'SBA Marks';
+
+    protected static \BackedEnum|string|null $navigationIcon = 'heroicon-o-chart-bar';
+
+    protected static ?int $navigationSort = 20;
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema
+            ->schema([
+                Components\Section::make('Mark Details')
+                    ->columns(2)
+                    ->schema([
+                        Forms\Components\Select::make('sba_assignment_id')
+                            ->label('Assignment')
+                            ->relationship('assignment', 'name')
+                            ->getOptionLabelFromRecordUsing(fn ($record) => sprintf('%s | %s | %s', $record->name ?? 'Assignment', $record->classAllocation->class_name ?? 'Class', $record->subject->name_en ?? 'Subject'))
+                            ->searchable()
+                            ->preload()
+                            ->required(),
+                        Forms\Components\Select::make('student_id')
+                            ->label('Student')
+                            ->relationship('student', 'admission_no')
+                            ->getOptionLabelFromRecordUsing(fn ($record) => trim(($record->first_name_en ?? '').' '.($record->last_name_en ?? '')) ?: $record->admission_no)
+                            ->searchable()
+                            ->preload()
+                            ->required(),
+                        Forms\Components\TextInput::make('marks')
+                            ->label('Marks')
+                            ->numeric()
+                            ->minValue(0)
+                            ->maxValue(100)
+                            ->step(0.01)
+                            ->required(),
+                        Forms\Components\DatePicker::make('submission_date')
+                            ->label('Submission Date')
+                            ->native(false),
+                        Forms\Components\Textarea::make('remarks')
+                            ->label('Remarks')
+                            ->columnSpanFull()
+                            ->maxLength(65535),
+                    ]),
+            ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('assignment.name')
+                    ->label('Assignment')
+                    ->sortable()
+                    ->searchable(),
+                TextColumn::make('assignment.classAllocation.class_name')
+                    ->label('Class')
+                    ->sortable()
+                    ->searchable(),
+                TextColumn::make('assignment.subject.name_en')
+                    ->label('Subject')
+                    ->sortable()
+                    ->searchable(),
+                TextColumn::make('student.admission_no')
+                    ->label('Student')
+                    ->formatStateUsing(function ($state, EvaluationSbaMark $record) {
+                        $student = $record->student;
+
+                        if (! $student) {
+                            return '—';
+                        }
+
+                        $name = trim(($student->first_name_en ?? '').' '.($student->last_name_en ?? ''));
+
+                        return $name !== '' ? $name : ($state ?? $student->admission_no);
+                    })
+                    ->searchable([
+                        'student.admission_no',
+                        'student.first_name_en',
+                        'student.last_name_en',
+                    ])
+                    ->sortable(),
+                TextColumn::make('marks')
+                    ->label('Marks')
+                    ->numeric(decimalPlaces: 2)
+                    ->sortable(),
+                TextColumn::make('submission_date')
+                    ->label('Submitted On')
+                    ->date()
+                    ->sortable(),
+                TextColumn::make('updated_at')
+                    ->label('Updated')
+                    ->dateTime()
+                    ->sortable(),
+            ])
+            ->filters([
+                SelectFilter::make('sba_assignment_id')
+                    ->label('Assignment')
+                    ->relationship('assignment', 'name'),
+            ])
+            ->recordActions([
+                Actions\ViewAction::make(),
+                Actions\EditAction::make(),
+                Actions\DeleteAction::make(),
+            ])
+            ->toolbarActions([
+                Actions\BulkActionGroup::make([
+                    Actions\DeleteBulkAction::make(),
+                ]),
+            ]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => Pages\ListEvaluationSbaMarks::route('/'),
+            'create' => Pages\CreateEvaluationSbaMark::route('/create'),
+            'view' => Pages\ViewEvaluationSbaMark::route('/{record}'),
+            'edit' => Pages\EditEvaluationSbaMark::route('/{record}/edit'),
+        ];
+    }
+}

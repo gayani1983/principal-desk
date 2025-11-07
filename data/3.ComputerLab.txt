@@ -1,0 +1,113 @@
+To: Database Designer
+From: System Architect
+Date: 05-11-2025
+Subject: System Architecture Specification: Computer Lab Management Module
+
+## 1. Overview & Core Logic
+
+This document outlines the data architecture for a new **Computer Lab Management Module**. The system's primary objectives are:
+
+1.  **Inventory Management:** To catalog and track all hardware devices (PCs, laptops, projectors, etc.).
+2.  **Status Tracking:** To maintain a real-time and historical log of each device's operational status (`working`, `not working`, `in_repair`).
+3.  **Repair Lifecycle:** To manage the process of sending devices out for repair and tracking their return.
+4.  **Scheduling:** To integrate with the master school timetable to manage lab bookings for classes.
+5.  **Stakeholder Management:** To assign roles to the teacher-in-charge and student committee members.
+
+This module will rely on read-only data from the "master cluster" for staff, student, and timetable information.
+
+## 2. Master Data Integration
+
+The schema must establish foreign key relationships with the following master tables:
+
+* `staff (id, name, ...)`
+* `students (id, name, ...)`
+* `school_timetable (id, day, period_start, period_end, class_id, subject_id, ...)`
+
+## 3. Core Entity Specification
+
+#### 3.1. Inventory & Status Entities
+
+* **`Devices` (The Master Inventory)**
+    * This table represents a single, physical piece of hardware.
+    * **Key Attributes:**
+        * `id` (Primary Key)
+        * `device_tag_id` (string, unique, e.g., "LAB1-PC-01", "LAB2-PROJ-01")
+        * `device_type_id` (FK to `DeviceTypes.id`)
+        * `model_name` (string, e.g., "Dell OptiPlex 3080")
+        * `serial_number` (string, unique, nullable)
+        * `purchase_date` (date, nullable)
+        * `location` (string, e.g., "Main Lab", "Office")
+        * `current_status` (enum: `working`, `not_working`, `in_repair`. This is a quick-lookup field).
+
+* **`DeviceTypes` (Lookup Table)**
+    * **Key Attributes:** `id`, `name` (e.g., "Desktop", "Laptop", "Projector", "Printer", "Router").
+
+* **`DeviceStatusLog` (The History Log)**
+    * This is the auditable history. A new record is created *every time* a device's status changes.
+    * **Key Attributes:**
+        * `id` (Primary Key)
+        * `device_id` (FK to `Devices.id`)
+        * `status` (enum: `working`, `not_working`, `in_repair`)
+        * `notes` (text, e.g., "Won't power on", "Returned from repair")
+        * `reported_by_staff_id` (FK to `staff.id`)
+        * `created_at` (datetime)
+
+* **`RepairLog` (Repair Lifecycle Management)**
+    * A record is created *only when* a device's status is changed to `in_repair`.
+    * **Key Attributes:**
+        * `id` (Primary Key)
+        * `status_log_id` (FK to `DeviceStatusLog.id`. Links this repair to the specific status change).
+        * `device_id` (FK to `Devices.id`)
+        * `sent_to_vendor` (string, e.g., "Local Electronics Shop")
+        * `sent_date` (date)
+        * `expected_return_date` (date, nullable)
+        * `actual_return_date` (date, nullable. When this is filled, a new `DeviceStatusLog` entry should be triggered).
+        * `repair_cost` (decimal, nullable)
+
+#### 3.2. Stakeholder & Role Entities
+
+* **`LabStaff` (Teacher In-Charge)**
+    * Assigns staff from the master table to a role in the lab.
+    * **Key Attributes:**
+        * `id` (Primary Key)
+        * `staff_id` (FK to `staff.id`)
+        * `role` (string, e.g., "Teacher-in-Charge", "Lab Assistant")
+
+* **`LabCommittee` (Student Committee)**
+    * Assigns students from the master table to the lab committee.
+    * **Key Attributes:**
+        * `id` (Primary Key)
+        * `student_id` (FK to `students.id`)
+        * `role` (string, e.g., "President", "Member")
+        * `academic_year` (string)
+
+#### 3.3. Scheduling Entity
+
+* **`LabBookings` (The Lab's Timetable)**
+    * This table reserves the lab for a specific class period from the master timetable.
+    * **Key Attributes:**
+        * `id` (Primary Key)
+        * `timetable_slot_id` (FK to `school_timetable.id`. This is the link to the master schedule).
+        * `booked_by_staff_id` (FK to `staff.id`. The teacher conducting the class).
+        * `notes` (string, e.g., "Grade 11 ICT Practical", "Special A/L Seminar")
+
+## 4. Key Process Walkthroughs
+
+**Scenario A: A Device Fails and is Repaired**
+1.  **Fault Report:** A teacher reports "LAB1-PC-05" is not working.
+2.  **Log Entry:** The "Lab In-Charge" creates a new `DeviceStatusLog` record:
+    * `device_id` = [ID for LAB1-PC-05]
+    * `status` = `not_working`
+    * `notes` = "Blue screen error, will not boot."
+3.  **Status Update:** The `Devices` table has its `current_status` updated to `not_working`.
+4.  **Send for Repair:** The device is sent to a vendor. A *new* `DeviceStatusLog` record is made:
+    * `status` = `in_repair`
+    * `notes` = "Sent to Local Electronics Shop"
+5.  **Repair Log Entry:** This status change *also* triggers the creation of a `RepairLog` record:
+    * `device_id` = [ID for LAB1-PC-05]
+    * `sent_to_vendor` = "Local Electronics Shop"
+    * `sent_date` = [today's date]
+6.  **Device Return:** The device comes back. The In-Charge updates the `RepairLog` with `actual_return_date`. This triggers a *new* `DeviceStatusLog` entry:
+    * `status` = `working`
+    * `notes` = "Returned from repair."
+7.  **Final Status Update:** The `Devices.current_status` is now set back to `working`.

@@ -1,0 +1,127 @@
+-- Refined Curriculum Implementation Schema
+-- Suggestions based on Laravel & modern database conventions.
+--
+-- Conventions Applied:
+-- 1. Table Names: Plural, snake_case (e.g., curriculum_work_plans).
+-- 2. Primary Keys (PK): 'id' BIGINT UNSIGNED AUTO_INCREMENT.
+-- 3. Foreign Keys (FK): 'table_singular_id' convention for clarity (e.g., teacher_id).
+-- 4. Timestamps: 'created_at', 'updated_at' for all tables.
+-- 5. Soft Deletes: 'deleted_at' for recoverable records.
+-- 6. Auditing: 'created_by', 'updated_by', 'deleted_by' foreign keys to a 'users' table.
+-- 7. Constraints & Indexes: Named constraints (fk_, uk_) and indexes (idx_) for maintainability.
+-- 8. Data Types: Use of ENUM for status fields, proper DATE/TIMESTAMP types.
+-- 9. Relationships: Assumed relationships to other domains (master, admin) for integrity.
+
+-- Original: Curriculam_work_plan(teacherRegNo,class,subject,academic_year,term,isapproved)
+-- Refined:
+CREATE TABLE curriculum_work_plans (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  teacher_id BIGINT UNSIGNED NOT NULL,
+  class_allocation_id BIGINT UNSIGNED NOT NULL,
+  subject_id BIGINT UNSIGNED NOT NULL,
+  academic_year_id BIGINT UNSIGNED NOT NULL,
+  term ENUM('term_1', 'term_2', 'term_3') NOT NULL,
+  status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
+  plan_details TEXT NULL,
+  created_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NULL,
+  deleted_at TIMESTAMP NULL,
+  created_by BIGINT UNSIGNED NULL,
+  updated_by BIGINT UNSIGNED NULL,
+  deleted_by BIGINT UNSIGNED NULL,
+  UNIQUE KEY uk_teacher_class_subject_term_year (teacher_id, class_allocation_id, subject_id, term, academic_year_id),
+  CONSTRAINT fk_cwp_teacher FOREIGN KEY (teacher_id) REFERENCES master_staff(id) ON DELETE CASCADE,
+  CONSTRAINT fk_cwp_class FOREIGN KEY (class_allocation_id) REFERENCES admin_class_allocations(id) ON DELETE CASCADE,
+  CONSTRAINT fk_cwp_subject FOREIGN KEY (subject_id) REFERENCES master_subjects(id) ON DELETE CASCADE,
+  CONSTRAINT fk_cwp_year FOREIGN KEY (academic_year_id) REFERENCES master_academic_years(id) ON DELETE CASCADE,
+  CONSTRAINT fk_cwp_cby FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_cwp_uby FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_cwp_dby FOREIGN KEY (deleted_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- Original: Curriculam_activity_plan(teacherRegNo,class,subject,competency,competencyLevel,learningoutcome,academic_year,term,isapproved,marks)
+-- Refined:
+CREATE TABLE curriculum_activity_plans (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  teacher_id BIGINT UNSIGNED NOT NULL,
+  class_allocation_id BIGINT UNSIGNED NOT NULL,
+  subject_id BIGINT UNSIGNED NOT NULL,
+  academic_year_id BIGINT UNSIGNED NOT NULL,
+  term ENUM('term_1', 'term_2', 'term_3') NOT NULL,
+  competency TEXT NOT NULL,
+  competency_level VARCHAR(191) NULL,
+  learning_outcome TEXT NOT NULL,
+  marks DECIMAL(5, 2) NULL,
+  status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
+  created_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NULL,
+  deleted_at TIMESTAMP NULL,
+  created_by BIGINT UNSIGNED NULL,
+  updated_by BIGINT UNSIGNED NULL,
+  deleted_by BIGINT UNSIGNED NULL,
+  INDEX idx_teacher_class_subject (teacher_id, class_allocation_id, subject_id),
+  CONSTRAINT fk_cap_teacher FOREIGN KEY (teacher_id) REFERENCES master_staff(id) ON DELETE CASCADE,
+  CONSTRAINT fk_cap_class FOREIGN KEY (class_allocation_id) REFERENCES admin_class_allocations(id) ON DELETE CASCADE,
+  CONSTRAINT fk_cap_subject FOREIGN KEY (subject_id) REFERENCES master_subjects(id) ON DELETE CASCADE,
+  CONSTRAINT fk_cap_year FOREIGN KEY (academic_year_id) REFERENCES master_academic_years(id) ON DELETE CASCADE,
+  CONSTRAINT fk_cap_cby FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_cap_uby FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_cap_dby FOREIGN KEY (deleted_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- Original: Curriculam_class_record_book(teacherRegNo,class,academic_year,date,period,isconducted <propersubject,substituted,no>)
+-- Refined:
+CREATE TABLE curriculum_class_records (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  class_allocation_id BIGINT UNSIGNED NOT NULL,
+  period_time_slot_id BIGINT UNSIGNED NOT NULL,
+  record_date DATE NOT NULL,
+  scheduled_teacher_id BIGINT UNSIGNED NOT NULL,
+  actual_teacher_id BIGINT UNSIGNED NULL,
+  subject_id BIGINT UNSIGNED NOT NULL,
+  academic_year_id BIGINT UNSIGNED NOT NULL,
+  status ENUM('conducted', 'substituted', 'cancelled', 'pending') NOT NULL,
+  remarks TEXT NULL,
+  created_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NULL,
+  deleted_at TIMESTAMP NULL,
+  created_by BIGINT UNSIGNED NULL,
+  updated_by BIGINT UNSIGNED NULL,
+  deleted_by BIGINT UNSIGNED NULL,
+  UNIQUE KEY uk_class_period_date (class_allocation_id, period_time_slot_id, record_date),
+  CONSTRAINT fk_ccr_class FOREIGN KEY (class_allocation_id) REFERENCES admin_class_allocations(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ccr_period FOREIGN KEY (period_time_slot_id) REFERENCES admin_period_time_slots(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ccr_scheduled_teacher FOREIGN KEY (scheduled_teacher_id) REFERENCES master_staff(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ccr_actual_teacher FOREIGN KEY (actual_teacher_id) REFERENCES master_staff(id) ON DELETE SET NULL,
+  CONSTRAINT fk_ccr_subject FOREIGN KEY (subject_id) REFERENCES master_subjects(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ccr_year FOREIGN KEY (academic_year_id) REFERENCES master_academic_years(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ccr_cby FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_ccr_uby FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_ccr_dby FOREIGN KEY (deleted_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- Original: Curriculam_exercise_book(studentAddNo,academicyear,subject,date,note)
+-- Refined:
+CREATE TABLE curriculum_exercise_books (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  student_id BIGINT UNSIGNED NOT NULL,
+  subject_id BIGINT UNSIGNED NOT NULL,
+  academic_year_id BIGINT UNSIGNED NOT NULL,
+  note_date DATE NOT NULL,
+  note_details TEXT NOT NULL,
+  class_record_id BIGINT UNSIGNED NULL,
+  created_at TIMESTAMP NULL,
+  updated_at TIMESTAMP NULL,
+  deleted_at TIMESTAMP NULL,
+  created_by BIGINT UNSIGNED NULL,
+  updated_by BIGINT UNSIGNED NULL,
+  deleted_by BIGINT UNSIGNED NULL,
+  INDEX idx_student_subject_date (student_id, subject_id, note_date),
+  CONSTRAINT fk_ceb_student FOREIGN KEY (student_id) REFERENCES master_students(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ceb_subject FOREIGN KEY (subject_id) REFERENCES master_subjects(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ceb_year FOREIGN KEY (academic_year_id) REFERENCES master_academic_years(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ceb_class_record FOREIGN KEY (class_record_id) REFERENCES curriculum_class_records(id) ON DELETE SET NULL,
+  CONSTRAINT fk_ceb_cby FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_ceb_uby FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_ceb_dby FOREIGN KEY (deleted_by) REFERENCES users(id) ON DELETE SET NULL
+);
